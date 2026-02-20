@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OfficeFlow Pro</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        :root {
+            --bg: #0f172a; --card: #1e293b; --accent: #38bdf8;
+            --text: #f1f5f9; --danger: #f43f5e; --success: #10b981;
+        }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .app-container { max-width: 450px; width: 100%; }
+        header { text-align: center; margin-bottom: 2rem; }
+        .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        .card { background: var(--card); padding: 20px; border-radius: 16px; box-shadow: 0 4px 6px -1px #000; text-align: center; }
+        .main-timer { font-size: 3rem; font-weight: 800; color: var(--accent); margin: 10px 0; }
+        .btn { width: 100%; padding: 15px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; transition: 0.2s; margin-top: 10px; }
+        .btn-prime { background: var(--accent); color: var(--bg); }
+        .btn-danger { background: var(--danger); color: white; }
+        .burnout-meter { height: 10px; background: #334155; border-radius: 5px; overflow: hidden; margin: 15px 0; }
+        #burnout-fill { width: 0%; height: 100%; background: var(--success); transition: width 0.5s; }
+        .log-section { margin-top: 2rem; font-size: 0.9rem; color: #94a3b8; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <h1>OfficeFlow <span style="color:var(--accent)">PRO</span></h1>
+            <p>Smart Productivity & Health Tracker</p>
+        </header>
+
+        <div class="card">
+            <div id="status-label">Inactive</div>
+            <div class="main-timer" id="timer-display">00:00:00</div>
+            <div class="burnout-meter"><div id="burnout-fill"></div></div>
+            <div id="burnout-label" style="font-size: 0.8rem;">Fatigue Level: Low</div>
+            <button class="btn btn-prime" id="main-btn" onclick="toggleSession()">Check In</button>
+            <button class="btn btn-danger" id="break-btn" onclick="toggleBreak()" style="display:none;">Start Break</button>
+        </div>
+
+        <div class="stat-grid" style="margin-top:20px;">
+            <div class="card">
+                <div style="font-size: 0.8rem;">Work Bank</div>
+                <div id="work-total" style="font-weight:bold;">0h 0m</div>
+            </div>
+            <div class="card">
+                <div style="font-size: 0.8rem;">Breaks Taken</div>
+                <div id="break-total" style="font-weight:bold;">0m</div>
+            </div>
+        </div>
+
+        <div class="log-section">
+            <h3>Recent Shifts</h3>
+            <div id="log-list">No shifts recorded today.</div>
+        </div>
+    </div>
+
+    <script>
+        let startTime, timerInterval, isWorking = false, isOnBreak = false;
+        let workDuration = 0, breakDuration = 0;
+
+        // Load persisted data
+        if(localStorage.getItem('shift_data')) {
+            updateUIFromStorage();
+        }
+
+        function toggleSession() {
+            if (!isWorking) {
+                startTime = Date.now();
+                isWorking = true;
+                document.getElementById('main-btn').innerText = "Check Out";
+                document.getElementById('break-btn').style.display = "block";
+                document.getElementById('status-label').innerText = "Working...";
+                startTimer();
+                requestNotificationPermission();
+            } else {
+                endSession();
+            }
+        }
+
+        function startTimer() {
+            timerInterval = setInterval(() => {
+                let elapsed = Date.now() - startTime;
+                document.getElementById('timer-display').innerText = formatTime(elapsed);
+                updateBurnout(elapsed);
+                checkEyeStrain(elapsed);
+            }, 1000);
+        }
+
+        function updateBurnout(ms) {
+            let minutes = ms / 60000;
+            let percent = Math.min((minutes / 120) * 100, 100); // Max fatigue at 2 hours
+            let fill = document.getElementById('burnout-fill');
+            fill.style.width = percent + "%";
+            if (percent > 80) fill.style.background = "var(--danger)";
+            else if (percent > 50) fill.style.background = "#f59e0b";
+        }
+
+        function checkEyeStrain(ms) {
+            // Remind every 20 minutes (1200000 ms)
+            if (Math.floor(ms / 1000) % 1200 === 0 && ms > 0) {
+                notify("Eye Strain Alert!", "Look 20 feet away for 20 seconds.");
+            }
+        }
+
+        function formatTime(ms) {
+            let h = Math.floor(ms / 3600000);
+            let m = Math.floor((ms % 3600000) / 60000);
+            let s = Math.floor((ms % 60000) / 1000);
+            return `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+        }
+
+        function notify(title, body) {
+            if (Notification.permission === "granted") {
+                new Notification(title, { body, icon: 'https://cdn-icons-png.flaticon.com/512/2972/2972531.png' });
+                if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+            }
+        }
+
+        function requestNotificationPermission() {
+            Notification.requestPermission();
+        }
+
+        function endSession() {
+            clearInterval(timerInterval);
+            isWorking = false;
+            // Logic to save to log...
+            location.reload(); // Simple reset for this demo
+        }
+
+        // Register Service Worker
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+    </script>
+</body>
+</html>
